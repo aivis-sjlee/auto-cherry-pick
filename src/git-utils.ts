@@ -64,8 +64,8 @@ export class GitUtils {
         }
         return result.stdout.split("\n").filter(Boolean);
       } else {
-        // 개별 SHA들
-        const commits = commitsInput.split(/\s+/).filter(Boolean);
+        // 개별 SHA들 (쉼표 또는 공백으로 구분)
+        const commits = commitsInput.split(/[,\s]+/).filter(Boolean);
         const validCommits: string[] = [];
 
         for (const commit of commits) {

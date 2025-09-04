@@ -45,7 +45,8 @@ npx auto-cherry-pick "TARGET_BRANCHES" "COMMITS"
 npx auto-cherry-pick "release/1.2,hotfix/urgent" "abc123,def456"
 
 # 단일 커밋을 단일 브랜치에 적용
-npx auto-cherry-pick "main" "abc123"
+npx
+
 
 # dry-run으로 미리 확인
 npx auto-cherry-pick "release/1.2" "abc123" --dry-run

@@ -1,13 +1,13 @@
 {
   "name": "auto-cherry-pick",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "description": "Automated cherry-pick tool for multiple branches",
   "main": "dist/index.js",
   "bin": {
     "auto-cherry-pick": "dist/cli.js"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/add-shebang.js",
     "dev": "ts-node src/cli.ts",
     "test": "jest",
     "lint": "eslint src/**/*.ts",
