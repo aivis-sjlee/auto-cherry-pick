@@ -2,6 +2,12 @@ import { promises as fs } from "fs";
 import path from "path";
 import { GitUtils } from "./git-utils";
 import { BranchResult, OutputResult, StepStatus } from "./types";
+import { ConflictResolver } from "./conflict-resolver";
+
+export interface AutoCherryPickOptions {
+  conflictDetect?: boolean;
+  autoResolve?: boolean;
+}
 
 export class AutoCherryPick {
   private gitUtils: GitUtils;
@@ -12,7 +18,8 @@ export class AutoCherryPick {
   constructor(
     private targetBranches: string[],
     private commitsInput: string,
-    private repoPath: string = process.cwd()
+    private repoPath: string = process.cwd(),
+    private options: AutoCherryPickOptions = {}
   ) {
     this.gitUtils = new GitUtils(repoPath);
     this.logDir = path.join(repoPath, ".multi-pick", "logs");
@@ -90,6 +97,65 @@ export class AutoCherryPick {
       );
 
       if (!cherryPickResult.success) {
+        // 컨플릭트 처리 로직
+        const conflictResolver = new ConflictResolver(actualWorkPath);
+        const hasConflicts = await conflictResolver.hasConflicts();
+
+        if (hasConflicts) {
+          if (this.options.conflictDetect) {
+            // 컨플릭트 감지 모드: 컨플릭트 정보만 보고
+            console.log(`  - 컨플릭트 감지됨 (${branchName})`);
+            await conflictResolver.reportConflicts();
+            result.status = "conflict";
+            result.steps.cherryPick = StepStatus.CONFLICT;
+            result.notes = "컨플릭트 감지됨";
+            this.results.push(result);
+            return;
+          } else if (this.options.autoResolve) {
+            // 자동 해결 모드: Codex CLI로 컨플릭트 해결
+            console.log(`  - 컨플릭트 자동 해결 시도 중 (${branchName})`);
+            const resolveSuccess = await conflictResolver.resolveConflictsWithCodex();
+            
+            if (resolveSuccess) {
+              // 컨플릭트 해결 성공, 커밋 계속 진행
+              console.log(`  - 컨플릭트 해결 완료, 커밋 진행 중...`);
+              await this.gitUtils.addAll(actualWorkPath);
+              await this.gitUtils.commit(
+                actualWorkPath,
+                `cherry-pick: ${commits.join(", ")} (conflict resolved)`
+              );
+              
+              // 푸시 진행
+              console.log("  - 원격 브랜치로 직접 푸시 중...");
+              const directPushResult = await this.gitUtils.runCommand(
+                ["git", "push", "origin", `HEAD:${branchName}`],
+                actualWorkPath
+              );
+
+              if (directPushResult.success) {
+                console.log("  - 직접 푸시 성공");
+                result.status = "success";
+                result.steps.cherryPick = StepStatus.OK;
+                result.steps.push = StepStatus.OK;
+                result.notes = "컨플릭트 자동 해결 후 성공";
+              } else {
+                result.status = "failed";
+                result.steps.cherryPick = StepStatus.OK;
+                result.steps.push = StepStatus.FAILED;
+                result.notes = "컨플릭트 해결됨, 푸시 실패";
+              }
+            } else {
+              // 컨플릭트 해결 실패
+              result.status = "failed";
+              result.steps.cherryPick = StepStatus.FAILED;
+              result.notes = "컨플릭트 자동 해결 실패";
+            }
+            this.results.push(result);
+            return;
+          }
+        }
+
+        // 기본 실패 처리
         result.status = "failed";
         result.steps.cherryPick = StepStatus.FAILED;
         result.notes = `cherry-pick 실패: ${cherryPickResult.stderr}`;

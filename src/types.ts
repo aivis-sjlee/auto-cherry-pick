@@ -3,12 +3,13 @@ export enum StepStatus {
   FAILED = "failed",
   SKIPPED = "skipped",
   CONFLICTS = "conflicts",
+  CONFLICT = "conflict",
   N_A = "n/a",
 }
 
 export interface BranchResult {
   name: string;
-  status: "success" | "failed";
+  status: "success" | "failed" | "conflict";
   steps: {
     fetch: boolean;
     cherryPick: StepStatus;
